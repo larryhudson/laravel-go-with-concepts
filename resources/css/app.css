@@ -1,0 +1,50 @@
+@import 'tailwindcss';
+
+@source '../js';
+
+@source not '../../storage';
+
+@source inline("flex items-center justify-between gap-1 rounded-md border border-gray-200 border-gray-300 border-gray-900 bg-gray-900 hover:bg-gray-50 px-3 py-1.5 text-sm text-white text-gray-400 text-gray-700");
+
+@theme {
+    --font-sans:
+        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+}
+
+.reader p {
+    margin-block: 1em;
+}
+.reader h2,
+.reader h3 {
+    margin-block: 1.2em 0.4em;
+    font-weight: 600;
+}
+.reader img {
+    max-width: 100%;
+    height: auto;
+}
+.reader a {
+    text-decoration: underline;
+}
+.reader blockquote {
+    border-left: 3px solid #d6d3d1;
+    padding-left: 1em;
+    color: #57534e;
+}
+.reader ul,
+.reader ol {
+    padding-left: 1.5em;
+    list-style: revert;
+}
+.reader pre {
+    overflow-x: auto;
+    font-size: 0.8em;
+}
+.reader .speaking,
+h1.speaking {
+    background: #fef3c7;
+    box-shadow: 0 0 0 0.25em #fef3c7;
+    border-radius: 0.125em;
+}

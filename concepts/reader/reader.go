@@ -1,0 +1,225 @@
+package reader
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	readability "codeberg.org/readeck/go-readability/v2"
+	"github.com/microcosm-cc/bluemonday"
+	"go.laravel.com/db"
+	"go.laravel.com/event"
+	"go.laravel.com/httpclient"
+	"go.laravel.com/model"
+	"golang.org/x/net/html"
+
+	"app/concept"
+)
+
+var Spec = concept.Spec{
+	Name:    "Reader view",
+	Types:   []string{"Item"},
+	Purpose: "Read a page's text without the clutter.",
+	State: `article: Item -> Article
+title, byline, site, content: Article -> Text
+status: Article -> ready | failed`,
+	Actions: []concept.Action{
+		{Func: Extract, Summary: "Fetches a page and keeps its title and article text."},
+		{Func: Forget, Summary: "Throws away the article text for a page."},
+	},
+	Principles: []concept.Principle{
+		{ID: "read", Says: "After a page is extracted, opening it shows the article's title and text, cleanly laid out."},
+		{ID: "unreadable", Says: "If a page can't be fetched or has no article in it, opening it says so and links to the original."},
+	},
+}
+
+const (
+	Ready  = "ready"
+	Failed = "failed"
+)
+
+type Article struct {
+	ID        int64     `json:"id"`
+	ItemID    int64     `json:"item_id"`
+	URL       string    `json:"url"`
+	Status    string    `json:"status"`
+	Title     string    `json:"title"`
+	Byline    string    `json:"byline"`
+	SiteName  string    `json:"site_name"`
+	Excerpt   string    `json:"excerpt"`
+	Content   string    `json:"content"`
+	Problem   string    `json:"problem"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (Article) TableName() string { return "reader_articles" }
+
+type Extracted struct {
+	Item   int64
+	Status string
+}
+
+type Forgotten struct {
+	Item int64
+}
+
+var sanitizer = bluemonday.UGCPolicy()
+
+// Extract fetches the page and records its article. A page that can't be
+// read is recorded as failed rather than returned as an error, so a dead
+// link doesn't retry forever...
+func Extract(ctx context.Context, item int64, url string) error {
+	values := db.Values{"url": url, "status": Ready, "problem": ""}
+
+	parsed, problem := fetch(ctx, url)
+	if problem != "" {
+		values["status"], values["problem"] = Failed, problem
+	} else {
+		values["title"] = parsed.Title()
+		values["byline"] = parsed.Byline()
+		values["site_name"] = parsed.SiteName()
+		values["excerpt"] = shorten(parsed.Excerpt(), 300)
+		values["content"] = render(parsed)
+	}
+
+	if _, _, err := model.UpdateOrCreate[Article](ctx, db.Values{"item_id": item}, values); err != nil {
+		return fmt.Errorf("recording article for item %d: %w", item, err)
+	}
+
+	return event.Dispatch(ctx, Extracted{Item: item, Status: values["status"].(string)})
+}
+
+func Forget(ctx context.Context, item int64) error {
+	if _, err := model.Query[Article]().WhereEq("item_id", item).Delete(ctx); err != nil {
+		return err
+	}
+
+	return event.Dispatch(ctx, Forgotten{Item: item})
+}
+
+// Find returns the article for an item, if it has been extracted.
+func Find(ctx context.Context, item int64) (*Article, error) {
+	article, err := model.Query[Article]().WhereEq("item_id", item).First(ctx)
+	if db.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return &article, nil
+}
+
+// ForItems returns the extracted articles for the items, keyed by item.
+func ForItems(ctx context.Context, items []int64) (map[int64]Article, error) {
+	articles, err := model.Query[Article]().WhereIn("item_id", items).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	byItem := make(map[int64]Article, len(articles))
+	for _, article := range articles {
+		byItem[article.ItemID] = article
+	}
+
+	return byItem, nil
+}
+
+func fetch(ctx context.Context, url string) (readability.Article, string) {
+	res, err := httpclient.Timeout(20*time.Second).Get(ctx, url)
+	if err != nil {
+		return readability.Article{}, "The page couldn't be reached."
+	}
+	if res.Failed() {
+		return readability.Article{}, fmt.Sprintf("The site answered with an error (%d).", res.Status)
+	}
+
+	parsed, err := readability.FromReader(bytes.NewReader(res.Body), res.URL)
+	if err != nil || parsed.Node == nil {
+		return readability.Article{}, "No article text was found on the page."
+	}
+
+	return parsed, ""
+}
+
+func render(article readability.Article) string {
+	var html strings.Builder
+	if err := article.RenderHTML(&html); err != nil {
+		return ""
+	}
+
+	return sanitizer.Sanitize(html.String())
+}
+
+// shorten cuts text to at most limit characters, at a word boundary...
+func shorten(text string, limit int) string {
+	runes := []rune(strings.TrimSpace(text))
+	if len(runes) <= limit {
+		return string(runes)
+	}
+
+	cut := string(runes[:limit])
+	if space := strings.LastIndex(cut, " "); space > 0 {
+		cut = cut[:space]
+	}
+
+	return cut + "…"
+}
+
+// Paragraphs returns the text of each innermost block in the article
+// content, in reading order, skipping empty ones. The reader page numbers
+// the same blocks the same way, so the two can refer to a paragraph by its
+// position...
+func Paragraphs(content string) []string {
+	doc, err := html.Parse(strings.NewReader(content))
+	if err != nil {
+		return nil
+	}
+
+	var paragraphs []string
+	for node := range doc.Descendants() {
+		if !isBlock(node) || hasBlockInside(node) {
+			continue
+		}
+		if text := strings.Join(strings.Fields(textOf(node)), " "); text != "" {
+			paragraphs = append(paragraphs, text)
+		}
+	}
+
+	return paragraphs
+}
+
+// Blocks are the elements that can hold a paragraph. Keep this list the same
+// as paragraphSelector in resources/js/pages/Bookmarks/Show.tsx...
+var blocks = map[string]bool{
+	"p": true, "h1": true, "h2": true, "h3": true, "h4": true, "h5": true, "h6": true,
+	"li": true, "blockquote": true, "pre": true, "div": true, "figcaption": true, "td": true, "th": true, "dd": true, "dt": true,
+}
+
+func isBlock(node *html.Node) bool {
+	return node.Type == html.ElementNode && blocks[node.Data]
+}
+
+func hasBlockInside(node *html.Node) bool {
+	for inner := range node.Descendants() {
+		if isBlock(inner) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func textOf(node *html.Node) string {
+	var text strings.Builder
+	for inner := range node.Descendants() {
+		if inner.Type == html.TextNode {
+			text.WriteString(inner.Data)
+		}
+	}
+
+	return text.String()
+}
