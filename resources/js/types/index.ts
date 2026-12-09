@@ -21,6 +21,15 @@ export interface Item {
     savedAt: string;
     article: Article | null;
     fetching: boolean;
+    progress: Progress | null;
+}
+
+export interface Progress {
+    paragraph: number;
+    within: number;
+    percent: number;
+    finishedAt: string | null;
+    updatedAt: string;
 }
 
 export interface Recording {

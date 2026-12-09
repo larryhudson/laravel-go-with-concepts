@@ -15,3 +15,7 @@ Some pages can't be fetched or have no article in them. Instead of hiding these,
 `Paragraphs(content)` splits the stored article into its innermost text blocks. Narration is sent exactly these paragraphs, and the player highlights the one being spoken by finding the same blocks in the page with `paragraphSelector` in `NarrationPlayer.tsx`. The two lists must stay in step: if one changes, the highlighting drifts.
 
 Reader view still knows nothing about Narration. The Listen handler reads paragraphs here and passes plain text to Narration.
+
+## 2026-12-09: Reading progress counts the same paragraphs
+
+Reading progress stores your place as a paragraph number in the same numbering, so the paragraph contract now has three users. The browser half moved from `NarrationPlayer.tsx` to `resources/js/paragraphs.ts`, which the player and the reading-progress component share; keep it in step with `blocks` in `reader.go`.

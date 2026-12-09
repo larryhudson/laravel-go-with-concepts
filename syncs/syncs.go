@@ -9,19 +9,20 @@ import (
 	"app/concepts/bookmark"
 	"app/concepts/download"
 	"app/concepts/narration"
+	"app/concepts/progress"
 	"app/concepts/reader"
 )
 
 var App = concept.App{
 	Name:    "Read later",
-	Include: []concept.Spec{bookmark.Spec, reader.Spec, narration.Spec, download.Spec},
+	Include: []concept.Spec{bookmark.Spec, reader.Spec, progress.Spec, narration.Spec, download.Spec},
 	Syncs: []concept.Sync{
 		concept.OnQueued(bookmark.Save,
 			"When you save a link, the app fetches the article so you can read it here.",
 			queueFetch, reader.Extract),
 		concept.On(bookmark.Remove,
-			"Removing a bookmark also throws away its article text and narration.",
-			forgetRemoved, reader.Forget, narration.Forget),
+			"Removing a bookmark also throws away its article text, narration and your place in it.",
+			forgetRemoved, reader.Forget, narration.Forget, progress.Forget),
 	},
 }
 
@@ -43,5 +44,9 @@ func forgetRemoved(ctx context.Context, e bookmark.Removed) error {
 		return err
 	}
 
-	return narration.Forget(ctx, e.Bookmark)
+	if err := narration.Forget(ctx, e.Bookmark); err != nil {
+		return err
+	}
+
+	return progress.Forget(ctx, e.Bookmark)
 }

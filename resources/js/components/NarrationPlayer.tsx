@@ -1,18 +1,12 @@
 import Hls from 'hls.js';
 import { useEffect, useRef, useState } from 'react';
+import { paragraphsOf } from '../paragraphs';
 import type { Recording } from '../types';
-
-// Keep in step with blocks in concepts/reader/reader.go.
-const paragraphSelector = 'p, h1, h2, h3, h4, h5, h6, li, blockquote, pre, div, figcaption, td, th, dd, dt';
 
 // The paragraphs the server narrated, in the same order: segment "0" is the
 // title, and segment n is the nth innermost non-empty block of the article.
 function spokenElements(title: HTMLElement, content: HTMLElement): HTMLElement[] {
-    const blocks = [...content.querySelectorAll<HTMLElement>(paragraphSelector)].filter(
-        (block) => !block.querySelector(paragraphSelector) && block.textContent?.trim(),
-    );
-
-    return [title, ...blocks];
+    return [title, ...paragraphsOf(content)];
 }
 
 interface Props {

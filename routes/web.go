@@ -10,8 +10,10 @@ import (
 
 	"app/handlers/bookmarks"
 	"app/handlers/downloads"
+	"app/handlers/finishes"
 	"app/handlers/guide"
 	"app/handlers/narrations"
+	"app/handlers/places"
 	"app/handlers/registrations"
 	"app/handlers/sessions"
 )
@@ -33,6 +35,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/bookmarks/{bookmark}", bookmarks.Destroy)
 		route.Post("/bookmarks/{bookmark}/narration", narrations.Store)
 		route.Delete("/bookmarks/{bookmark}/narration", narrations.Destroy)
+		route.Put("/bookmarks/{bookmark}/place", places.Update)
+		route.Delete("/bookmarks/{bookmark}/place", places.Destroy)
+		route.Post("/bookmarks/{bookmark}/finish", finishes.Store)
 		route.Get("/downloads", downloads.Index)
 		route.Delete("/logout", sessions.Destroy)
 	})

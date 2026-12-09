@@ -193,7 +193,7 @@ func Paragraphs(content string) []string {
 }
 
 // Blocks are the elements that can hold a paragraph. Keep this list the same
-// as paragraphSelector in resources/js/pages/Bookmarks/Show.tsx...
+// as paragraphSelector in resources/js/paragraphs.ts...
 var blocks = map[string]bool{
 	"p": true, "h1": true, "h2": true, "h3": true, "h4": true, "h5": true, "h6": true,
 	"li": true, "blockquote": true, "pre": true, "div": true, "figcaption": true, "td": true, "th": true, "dd": true, "dt": true,

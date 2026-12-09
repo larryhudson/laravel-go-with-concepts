@@ -19,3 +19,7 @@ Why the app includes the concepts it does and synchronizes them as it does. `syn
 ## 2026-12-08: Dependence order
 
 Bookmark, then Reader view, then Narration and Download. Reading progress and Highlight are planned next, both after Reader view. `Include` follows this order, so the guide never explains a concept before the ones it relies on.
+
+## 2026-12-09: Reading progress joins the composition
+
+Reading progress comes after Reader view in `Include`, since its places count Reader view's paragraphs, and before Narration and Download. `bookmark.Remove` now also calls `progress.Forget`, so a place doesn't outlive its bookmark. No other synchronizations: Save doesn't create a place (no place means unread), and listening to a narration doesn't move it yet (see `concepts/progress/JOURNAL.md`). The list's Unread, In progress and Finished tabs come from the handler reading Reading progress next to Bookmark, the synergy `concepts/bookmark/JOURNAL.md` planned in place of an Archive.

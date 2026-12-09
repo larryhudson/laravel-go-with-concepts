@@ -11,6 +11,7 @@ import (
 
 	"app/concepts/bookmark"
 	"app/concepts/narration"
+	"app/concepts/progress"
 	"app/concepts/reader"
 	"app/models"
 )
@@ -26,13 +27,14 @@ func (f *NewBookmark) Rules() validation.Rules {
 }
 
 // Item is a bookmark as the list and the reader show it, with whatever
-// Reader view knows about its page.
+// Reader view knows about its page and how far through it you are.
 type Item struct {
-	ID       int64           `json:"id"`
-	URL      string          `json:"url"`
-	SavedAt  time.Time       `json:"savedAt"`
-	Article  *reader.Article `json:"article"`
-	Fetching bool            `json:"fetching"`
+	ID       int64              `json:"id"`
+	URL      string             `json:"url"`
+	SavedAt  time.Time          `json:"savedAt"`
+	Article  *reader.Article    `json:"article"`
+	Fetching bool               `json:"fetching"`
+	Progress *progress.Progress `json:"progress"`
 }
 
 func Index(r *web.Request) *web.Response {
@@ -52,12 +54,20 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	places, err := progress.ForItems(r, ids)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	items := make([]Item, len(saved))
 	for i, b := range saved {
 		item := Item{ID: b.ID, URL: b.URL, SavedAt: b.CreatedAt, Fetching: true}
 		if article, ok := articles[b.ID]; ok {
 			article.Content = ""
 			item.Article, item.Fetching = &article, false
+		}
+		if place, ok := places[b.ID]; ok {
+			item.Progress = &place
 		}
 		items[i] = item
 	}
@@ -94,7 +104,12 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	item := Item{ID: saved.ID, URL: saved.URL, SavedAt: saved.CreatedAt, Article: article, Fetching: article == nil}
+	place, err := progress.Find(r, saved.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	item := Item{ID: saved.ID, URL: saved.URL, SavedAt: saved.CreatedAt, Article: article, Fetching: article == nil, Progress: place}
 
 	return inertia.Render("Bookmarks/Show", inertia.Props{"bookmark": item, "narration": recording})
 }

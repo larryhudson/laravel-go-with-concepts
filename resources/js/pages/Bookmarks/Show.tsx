@@ -1,6 +1,7 @@
 import { Form, Link, usePage } from '@inertiajs/react';
 import { useRef } from 'react';
 import NarrationPlayer from '../../components/NarrationPlayer';
+import ReadingProgress from '../../components/ReadingProgress';
 import RefreshWhileFetching from '../../components/RefreshWhileFetching';
 import AppLayout from '../../layouts/AppLayout';
 import type { Item, Recording } from '../../types';
@@ -40,6 +41,7 @@ export default function Show({ bookmark, narration }: { bookmark: Item; narratio
                             Original
                         </a>
                     </p>
+                    <ReadingProgress bookmark={bookmark.id} progress={bookmark.progress} content={content} />
                     <Narration bookmark={bookmark} narration={narration} status={status}>
                         {narration?.audioUrl && (
                             <NarrationPlayer recording={narration} title={title} content={content} />

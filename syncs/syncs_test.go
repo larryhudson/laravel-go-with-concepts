@@ -8,6 +8,7 @@ import (
 
 	"app/concept/concepttest"
 	"app/concepts/bookmark"
+	"app/concepts/progress"
 	"app/database/factories"
 	"app/syncs"
 	"app/tests"
@@ -35,7 +36,7 @@ func TestSavingALinkFetchesItsArticle(t *testing.T) {
 	client.AssertDatabaseHas("reader_articles", db.Values{"item_id": saved.ID, "url": "https://example.com/hello"})
 }
 
-func TestRemovingABookmarkForgetsItsArticle(t *testing.T) {
+func TestRemovingABookmarkForgetsItsArticleAndPlace(t *testing.T) {
 	client := tests.New(t)
 	httpclienttest.New(client)
 	user := client.Create(factories.User)
@@ -45,10 +46,14 @@ func TestRemovingABookmarkForgetsItsArticle(t *testing.T) {
 		t.Fatal(err)
 	}
 	client.AssertDatabaseHas("reader_articles", db.Values{"item_id": saved.ID})
+	if err := progress.Track(client.Context(), saved.ID, 2, 0, 40); err != nil {
+		t.Fatal(err)
+	}
 
 	if err := bookmark.Remove(client.Context(), user.ID, saved.ID); err != nil {
 		t.Fatal(err)
 	}
 
 	client.AssertDatabaseMissing("reader_articles", db.Values{"item_id": saved.ID})
+	client.AssertDatabaseMissing("reading_progress", db.Values{"item_id": saved.ID})
 }
