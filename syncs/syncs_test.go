@@ -19,7 +19,7 @@ func TestTheAppIsComposedOfWellFormedConcepts(t *testing.T) {
 }
 
 func TestConceptsStayFreestanding(t *testing.T) {
-	concepttest.Independent(t)
+	concepttest.Independent(t, syncs.App)
 }
 
 func TestSavingALinkFetchesItsArticle(t *testing.T) {

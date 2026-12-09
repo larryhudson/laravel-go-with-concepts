@@ -10,4 +10,5 @@ var All = []db.Migration{
 	{Name: "2026_12_08_204026_create_reader_articles_table", Run: createReaderArticlesTable},
 	{Name: "2026_12_08_210049_create_narrations_table", Run: createNarrationsTable},
 	{Name: "2026_12_08_222153_create_reading_progress_table", Run: createReadingProgressTable},
+	{Name: "2026_12_09_103600_add_developer_to_users_table", Run: addDeveloperToUsersTable},
 }

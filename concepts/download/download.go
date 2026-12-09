@@ -3,7 +3,14 @@
 // what the list holds, at /downloads.
 package download
 
-import "app/concept"
+import (
+	_ "embed"
+
+	"app/concept"
+)
+
+//go:embed JOURNAL.md
+var journal string
 
 var Spec = concept.Spec{
 	Name:    "Download",
@@ -19,4 +26,5 @@ on: bool              -- whether this device keeps the list`,
 		{ID: "offline", Says: "After you save your list offline, its articles open, with their finished narrations, even with no connection."},
 		{ID: "current", Says: "While your list is saved offline, this device catches up with new links, removed links and finished narrations whenever the app is open and online."},
 	},
+	Journal: journal,
 }

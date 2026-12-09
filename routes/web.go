@@ -12,6 +12,7 @@ import (
 	"app/handlers/downloads"
 	"app/handlers/finishes"
 	"app/handlers/guide"
+	"app/handlers/internals"
 	"app/handlers/narrations"
 	"app/handlers/places"
 	"app/handlers/registrations"
@@ -39,6 +40,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/bookmarks/{bookmark}/place", places.Destroy)
 		route.Post("/bookmarks/{bookmark}/finish", finishes.Store)
 		route.Get("/downloads", downloads.Index)
+		route.Get("/guide/internals", internals.Show).Name("internals")
 		route.Delete("/logout", sessions.Destroy)
 	})
 

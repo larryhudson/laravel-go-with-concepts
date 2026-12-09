@@ -12,10 +12,10 @@ import (
 	"app/concepts/download"
 	"app/concepts/narration"
 	"app/database/factories"
+	"app/mechanisms/speech"
 	"app/models"
 	"app/services"
 	"app/tests"
-	"app/tts"
 )
 
 // Download's actions run in the service worker, so these scenarios check the
@@ -64,7 +64,7 @@ func TestPrinciples(t *testing.T) {
 
 func setUp(t *testing.T) (*laraveltest.Client, models.User) {
 	client := tests.New(t)
-	services.From(client.Context()).TTS = &tts.Client{URL: "http://tts.test", PublicURL: "https://tts.tailnet", Token: "secret"}
+	services.From(client.Context()).Speech = &speech.Client{URL: "http://tts.test", PublicURL: "https://tts.tailnet", Token: "secret"}
 	httpclienttest.New(client).
 		Respond("tts.test/v1/articles/done", httpclienttest.JSON(map[string]any{
 			"id": "done", "status": "complete", "playable": true, "audio_url": "/media/done/sig/audio.m4a",

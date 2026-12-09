@@ -14,6 +14,7 @@ import (
 	"app/concept"
 	"app/handlers/bookmarks"
 	"app/handlers/guide"
+	"app/handlers/internals"
 	"app/syncs"
 )
 
@@ -46,9 +47,9 @@ func (*Types) Run(ctx context.Context, c *console.Console) error {
 
 // TypeScript returns the contents of GeneratedTypes.
 func TypeScript() ([]byte, error) {
-	result, err := tygorgen.FromTypes(bookmarks.IndexPage{}, bookmarks.ShowPage{}, guide.GuidePage{}).
-		Packages("app/handlers/bookmarks", "app/handlers/guide", "app/concepts/bookmark", "app/concepts/reader",
-			"app/concepts/progress", "app/concepts/narration", "app/tts").
+	result, err := tygorgen.FromTypes(bookmarks.IndexPage{}, bookmarks.ShowPage{}, guide.GuidePage{}, internals.InternalsPage{}).
+		Packages("app/handlers/bookmarks", "app/handlers/guide", "app/handlers/internals", "app/concepts/bookmark", "app/concepts/reader",
+			"app/concepts/progress", "app/concepts/narration", "app/mechanisms/speech").
 		SingleFile().
 		OptionalType("null").
 		TypeMapping("time.Time", "string").

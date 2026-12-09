@@ -68,6 +68,56 @@ export interface GuidePage {
 export interface IndexPage {
   bookmarks: Item[] | null;
 }
+/** @see app/handlers/internals/internals.go#InternalsAction */
+export interface InternalsAction {
+  name: string;
+  code: string;
+  summary: string;
+}
+/**
+ * InternalsEntry is one concept or mechanism as a developer reads it.
+ * @see app/handlers/internals/internals.go#InternalsEntry
+ */
+export interface InternalsEntry {
+  key: string;
+  name: string;
+  "package": string;
+  types: string[] | null;
+  purpose: string;
+  state: string;
+  actions: InternalsAction[] | null;
+  principles: InternalsPrinciple[] | null;
+  /**
+ * Uses are the mechanisms a concept relies on; UsedBy are the concepts
+ * that rely on a mechanism.
+ */
+  uses: string[] | null;
+  usedBy: string[] | null;
+  journal: string;
+}
+/**
+ * InternalsPage is the developer guide.
+ * @see app/handlers/internals/internals.go#InternalsPage
+ */
+export interface InternalsPage {
+  app: string;
+  concepts: InternalsEntry[] | null;
+  mechanisms: InternalsEntry[] | null;
+  /** Syncs are every synchronization, in Jackson's notation. */
+  syncs: InternalsSync[] | null;
+}
+/** @see app/handlers/internals/internals.go#InternalsPrinciple */
+export interface InternalsPrinciple {
+  id: string;
+  says: string;
+  /** Test is the command that runs this principle's scenario. */
+  test: string;
+}
+/** @see app/handlers/internals/internals.go#InternalsSync */
+export interface InternalsSync {
+  notation: string;
+  says: string;
+}
 /**
  * Item is a bookmark as the list and the reader show it, with whatever
  * Reader view knows about its page and how far through it you are.
@@ -118,7 +168,7 @@ export interface ShowPage {
   bookmark: Item;
   narration: Recording | null;
 }
-/** @see app/tts/tts.go#Timing */
+/** @see app/mechanisms/speech/speech.go#Timing */
 export interface Timing {
   id: string;
   start: number /* float64 */;

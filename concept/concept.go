@@ -15,7 +15,14 @@ import (
 )
 
 // Spec defines one concept: a freestanding, user-facing unit of
-// functionality with its own purpose, state and actions.
+// functionality with its own purpose, state and actions. The same shape
+// defines a mechanism, a concept whose users are other code: it does work
+// behind the scenes for concepts, and the user guide never shows it.
+//
+// Uses lists the mechanisms a concept relies on, and Journal is the
+// package's JOURNAL.md, embedded so the developer guide can show why the
+// concept is designed as it is. The first principle is the main one: the
+// user guide shows it alone, so it's a single sentence.
 type Spec struct {
 	Name       string
 	Types      []string
@@ -23,6 +30,8 @@ type Spec struct {
 	State      string
 	Actions    []Action
 	Principles []Principle
+	Uses       []Spec
+	Journal    string
 }
 
 // Action is a state change the user (or a synchronization) can cause.
@@ -67,11 +76,13 @@ func OnQueued[E, J any](when any, says string, job func(E) J, then ...any) Sync 
 }
 
 // App is a composition of concepts, listed in dependence order so each
-// concept is explained after the concepts it depends on.
+// concept is explained after the concepts it depends on, and the mechanisms
+// that work for them. Synchronizations connect concepts only.
 type App struct {
-	Name    string
-	Include []Spec
-	Syncs   []Sync
+	Name       string
+	Include    []Spec
+	Mechanisms []Spec
+	Syncs      []Sync
 }
 
 // Key is the concept's identifier in code: the name of its Go package,
@@ -134,7 +145,9 @@ func (a App) SyncsFor(spec Spec) []Sync {
 	return syncs
 }
 
-// FuncPath returns the import path and function name of a Go function.
+// FuncPath returns the import path and function name of a Go function,
+// including a method expression such as (*Client).Generate, which is named
+// by its method.
 func FuncPath(fn any) (path, name string) {
 	value := reflect.ValueOf(fn)
 	if value.Kind() != reflect.Func {
@@ -142,9 +155,10 @@ func FuncPath(fn any) (path, name string) {
 	}
 
 	full := runtime.FuncForPC(value.Pointer()).Name()
-	dot := strings.LastIndex(full, ".")
+	slash := strings.LastIndex(full, "/")
+	dot := slash + strings.Index(full[slash:], ".")
 
-	return full[:dot], full[dot+1:]
+	return full[:dot], full[strings.LastIndex(full, ".")+1:]
 }
 
 func funcName(fn any) (pkg, name string) {

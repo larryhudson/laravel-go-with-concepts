@@ -17,7 +17,7 @@ Read the concept's `JOURNAL.md` (and `syncs/JOURNAL.md`) before changing a conce
 
 - **Familiar first.** Name a concept people already know from another app (Bookmark, Reader view, Download). Invent one only when no familiar concept fits.
 - **Purpose:** one user-facing sentence about a need ("Read and listen without a connection."). If two purposes come out, it's two concepts.
-- **Operational principle:** the archetypal scenario showing how the actions fulfil the purpose ("After you…, …"). No compelling principle means it isn't a concept.
+- **Operational principle:** the archetypal scenario showing how the actions fulfil the purpose ("After you…, …"). No compelling principle means it isn't a concept. List the main one first, as one sentence: the user guide shows only the purpose and that sentence, with the rest behind a toggle.
 - **Generic:** refer to other things by ID only (`Types: []string{"Item"}`), never by another concept's type.
 - **Synchronizations:** which existing actions should trigger this concept's actions, and the reverse. Ask whether each one is too much (takes control from the user, floods a slow service) or too little (leaves orphaned state, such as data outliving its bookmark).
 - Ask the user about real choices (automatic vs. a button, per device vs. per account); default to the less automatic option.
@@ -49,6 +49,12 @@ var Spec = concept.Spec{
 - **Never import another concept package.** `concepttest.Independent` fails the build if you do. External clients go in their own package (like `tts/`) wired through `services`, because `services` can't import a concept.
 
 Generate migrations with `laravel make:migration create_<table>_table` (run it through `bash -lc` so `~/.laravel/bin` is on PATH), then fill in the schema.
+
+## Mechanisms
+
+When a concept needs work its users don't need to understand (talking to a service, parsing pages, caching), put that work in a mechanism at `mechanisms/<name>/` rather than inside the concept. A mechanism is a concept whose users are other code: it has a `Spec` with a purpose written for its callers, actions (method expressions such as `(*Client).Generate` work), principles with a `TestPrinciples`, and a `JOURNAL.md`. Add it to `syncs.App.Mechanisms`, and list it in the `Uses` of each concept that imports it. `concepttest.Independent` fails when a mechanism imports a concept or another mechanism, or when `Uses` doesn't match a concept's imports. Mechanisms appear only in the developer guide, and synchronizations never name them. `mechanisms/speech` is the example.
+
+Every spec embeds its journal (`//go:embed JOURNAL.md` into `Journal`), which the developer guide shows.
 
 ## 3. Compose it in syncs/
 

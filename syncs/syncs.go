@@ -11,11 +11,13 @@ import (
 	"app/concepts/narration"
 	"app/concepts/progress"
 	"app/concepts/reader"
+	"app/mechanisms/speech"
 )
 
 var App = concept.App{
-	Name:    "Read later",
-	Include: []concept.Spec{bookmark.Spec, reader.Spec, progress.Spec, narration.Spec, download.Spec},
+	Name:       "Read later",
+	Include:    []concept.Spec{bookmark.Spec, reader.Spec, progress.Spec, narration.Spec, download.Spec},
+	Mechanisms: []concept.Spec{speech.Spec},
 	Syncs: []concept.Sync{
 		concept.OnQueued(bookmark.Save,
 			"When you save a link, the app fetches the article so you can read it here.",

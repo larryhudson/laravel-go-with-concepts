@@ -10,9 +10,9 @@ import (
 
 	"app/concepts/bookmark"
 	"app/database/factories"
+	"app/mechanisms/speech"
 	"app/services"
 	"app/tests"
-	"app/tts"
 )
 
 const listPage = `<html><head><title>Packing list</title></head><body><article>
@@ -25,7 +25,7 @@ const listPage = `<html><head><title>Packing list</title></head><body><article>
 
 func TestListeningSendsTheArticleParagraphByParagraph(t *testing.T) {
 	client := tests.New(t)
-	services.From(client.Context()).TTS = &tts.Client{URL: "http://tts.test", PublicURL: "https://tts.tailnet", Token: "secret"}
+	services.From(client.Context()).Speech = &speech.Client{URL: "http://tts.test", PublicURL: "https://tts.tailnet", Token: "secret"}
 	fake := httpclienttest.New(client).
 		Respond("tts.test/v1/articles/*", httpclienttest.JSON(map[string]any{"id": "abc", "status": "generating", "playable": false})).
 		Respond("tts.test/v1/articles", httpclienttest.JSON(map[string]any{"id": "abc", "status": "queued"}).WithStatus(202)).
@@ -46,7 +46,7 @@ func TestListeningSendsTheArticleParagraphByParagraph(t *testing.T) {
 	client.AssertDatabaseHas("narrations", db.Values{"item_id": saved.ID, "job_id": "abc"})
 	fake.AssertSent(func(req *httpclienttest.Request) bool {
 		body, err := req.JSON[struct {
-			Segments []tts.Segment `json:"segments"`
+			Segments []speech.Segment `json:"segments"`
 		}]()
 		if err != nil || req.Method != "POST" {
 			return false
@@ -67,7 +67,7 @@ func TestListeningSendsTheArticleParagraphByParagraph(t *testing.T) {
 
 func TestRemovingANarrationStopsItAndForgetsIt(t *testing.T) {
 	client := tests.New(t)
-	services.From(client.Context()).TTS = &tts.Client{URL: "http://tts.test", PublicURL: "https://tts.tailnet", Token: "secret"}
+	services.From(client.Context()).Speech = &speech.Client{URL: "http://tts.test", PublicURL: "https://tts.tailnet", Token: "secret"}
 	fake := httpclienttest.New(client).
 		Respond("tts.test/v1/articles/abc/cancel", httpclienttest.Status(503)).
 		Respond("tts.test/v1/articles/*", httpclienttest.JSON(map[string]any{"id": "abc", "status": "generating", "playable": false})).

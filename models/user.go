@@ -15,8 +15,10 @@ type User struct {
 	EmailVerifiedAt *time.Time `json:"email_verified_at"`
 	Password        string     `json:"-"`
 	RememberToken   *string    `json:"-"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
+	// Developer users can open the developer guide.
+	Developer bool      `json:"-"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 func (u User) AuthIdentifier() string {
@@ -37,4 +39,16 @@ func (u User) AuthRememberToken() string {
 
 func CurrentUser(ctx context.Context) *User {
 	return auth.User[User](ctx)
+}
+
+// ViewInternals lets developers open the developer guide. Everyone else gets
+// a 404, so the guide's existence isn't revealed.
+func ViewInternals() auth.Ability[User] {
+	return func(_ context.Context, user *User) error {
+		if !user.Developer {
+			return auth.DenyAsNotFound()
+		}
+
+		return nil
+	}
 }

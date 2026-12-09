@@ -2,6 +2,7 @@ package progress
 
 import (
 	"context"
+	_ "embed"
 	"time"
 
 	"go.laravel.com/date"
@@ -11,6 +12,9 @@ import (
 
 	"app/concept"
 )
+
+//go:embed JOURNAL.md
+var journal string
 
 var Spec = concept.Spec{
 	Name:    "Reading progress",
@@ -28,6 +32,7 @@ finished: set Item`,
 		{ID: "resume", Says: "After you read part of an article, opening it again, on this device or another, takes you back to where you stopped."},
 		{ID: "finish", Says: "When you reach the end of an article, it's marked finished and stays in your list, until you mark it unread to start again from the top."},
 	},
+	Journal: journal,
 }
 
 // Progress is how far through an item the reader is. Paragraph counts the

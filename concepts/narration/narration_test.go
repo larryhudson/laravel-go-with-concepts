@@ -9,9 +9,9 @@ import (
 
 	"app/concept/concepttest"
 	"app/concepts/narration"
+	"app/mechanisms/speech"
 	"app/services"
 	"app/tests"
-	"app/tts"
 )
 
 const job = "4f9c2a1e0b7d4c3a9e8f6b5d2c1a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a"
@@ -35,9 +35,9 @@ func TestPrinciples(t *testing.T) {
 			}
 			service.AssertSent(func(req *httpclienttest.Request) bool {
 				body, _ := req.JSON[struct {
-					Segments []tts.Segment `json:"segments"`
+					Segments []speech.Segment `json:"segments"`
 				}]()
-				return req.Header.Get("Authorization") == "Bearer secret" && slices.Equal(body.Segments, []tts.Segment{
+				return req.Header.Get("Authorization") == "Bearer secret" && slices.Equal(body.Segments, []speech.Segment{
 					{ID: "title", Text: "On Gardens"},
 					{ID: "0", Text: "A garden is a slow argument."},
 					{ID: "1", Text: "Plant for the garden you have."},
@@ -142,7 +142,7 @@ func TestTimingIDsAreParagraphNumbersForOlderRecordingsToo(t *testing.T) {
 
 func withService(t *testing.T) *laraveltest.Client {
 	client := tests.New(t)
-	services.From(client.Context()).TTS = &tts.Client{URL: "http://tts.test", PublicURL: "https://tts.tailnet", Token: "secret"}
+	services.From(client.Context()).Speech = &speech.Client{URL: "http://tts.test", PublicURL: "https://tts.tailnet", Token: "secret"}
 
 	return client
 }

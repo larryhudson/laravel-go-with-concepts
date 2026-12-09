@@ -6,16 +6,16 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 
-	"app/tts"
+	"app/mechanisms/speech"
 )
 
 type Services struct {
-	TTS *tts.Client
+	Speech *speech.Client
 }
 
 func New(env *config.Env, app *laravel.App) Services {
 	return Services{
-		TTS: &tts.Client{
+		Speech: &speech.Client{
 			URL:       env.String("TTS_URL", ""),
 			PublicURL: env.String("TTS_PUBLIC_URL", env.String("TTS_URL", "")),
 			Token:     env.String("TTS_TOKEN", ""),

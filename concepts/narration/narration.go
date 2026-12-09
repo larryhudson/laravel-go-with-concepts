@@ -2,6 +2,7 @@ package narration
 
 import (
 	"context"
+	_ "embed"
 	"errors"
 	"log/slog"
 	"slices"
@@ -13,9 +14,12 @@ import (
 	"go.laravel.com/model"
 
 	"app/concept"
+	"app/mechanisms/speech"
 	"app/services"
-	"app/tts"
 )
+
+//go:embed JOURNAL.md
+var journal string
 
 var Spec = concept.Spec{
 	Name:    "Narration",
@@ -33,6 +37,8 @@ timing: Recording -> Paragraph -> Seconds`,
 		{ID: "again", Says: "Once an article has been narrated, listening again plays straight away without making a new recording."},
 		{ID: "failed", Says: "If a recording can't be made, the article says so and you can try again."},
 	},
+	Uses:    []concept.Spec{speech.Spec},
+	Journal: journal,
 }
 
 // RecordingStatus says how far along a recording is.
@@ -59,7 +65,7 @@ type Recording struct {
 	Status   RecordingStatus `json:"status"`
 	Problem  string          `json:"problem"`
 	AudioURL string          `json:"audioUrl"`
-	Timings  []tts.Timing    `json:"timings"`
+	Timings  []speech.Timing `json:"timings"`
 }
 
 type Narrated struct {
@@ -74,12 +80,12 @@ type Forgotten struct {
 // segments "0", "1" and so on, so a timing's ID is the paragraph number and
 // the reader can follow along paragraph by paragraph.
 func Narrate(ctx context.Context, item int64, title string, paragraphs []string) (Recording, error) {
-	segments := []tts.Segment{{ID: "title", Text: title}}
+	segments := []speech.Segment{{ID: "title", Text: title}}
 	for n, text := range paragraphs {
-		segments = append(segments, tts.Segment{ID: strconv.Itoa(n), Text: text})
+		segments = append(segments, speech.Segment{ID: strconv.Itoa(n), Text: text})
 	}
 
-	job, err := services.From(ctx).TTS.Generate(ctx, "read-later:"+strconv.FormatInt(item, 10), title, segments)
+	job, err := services.From(ctx).Speech.Generate(ctx, "read-later:"+strconv.FormatInt(item, 10), title, segments)
 	if err != nil {
 		return Recording{}, err
 	}
@@ -103,7 +109,7 @@ func Forget(ctx context.Context, item int64) error {
 		return err
 	}
 
-	if err := services.From(ctx).TTS.Cancel(ctx, narration.JobID); err != nil {
+	if err := services.From(ctx).Speech.Cancel(ctx, narration.JobID); err != nil {
 		slog.WarnContext(ctx, "Couldn't cancel a forgotten narration.", "item", item, "error", err)
 	}
 
@@ -125,8 +131,8 @@ func Find(ctx context.Context, item int64) (*Recording, error) {
 		return nil, err
 	}
 
-	job, err := services.From(ctx).TTS.Job(ctx, narration.JobID)
-	if errors.Is(err, tts.ErrNotFound) {
+	job, err := services.From(ctx).Speech.Job(ctx, narration.JobID)
+	if errors.Is(err, speech.ErrNotFound) {
 		return nil, nil
 	}
 	if err != nil {
@@ -138,7 +144,7 @@ func Find(ctx context.Context, item int64) (*Recording, error) {
 	return &r, nil
 }
 
-func recording(job tts.Job) Recording {
+func recording(job speech.Job) Recording {
 	r := Recording{Status: Generating, Timings: renumbered(job.Timings)}
 	if job.AudioURL != nil && job.Playable {
 		r.AudioURL = *job.AudioURL
@@ -162,12 +168,12 @@ func recording(job tts.Job) Recording {
 // segment the IDs they would have now: those spoke the title as "0" and
 // paragraph n as n+1. The title is always the first segment spoken, so a
 // recording with timings but none for "title" is one of those.
-func renumbered(timings []tts.Timing) []tts.Timing {
-	if len(timings) == 0 || slices.ContainsFunc(timings, func(t tts.Timing) bool { return t.ID == "title" }) {
+func renumbered(timings []speech.Timing) []speech.Timing {
+	if len(timings) == 0 || slices.ContainsFunc(timings, func(t speech.Timing) bool { return t.ID == "title" }) {
 		return timings
 	}
 
-	renumbered := make([]tts.Timing, len(timings))
+	renumbered := make([]speech.Timing, len(timings))
 	for i, timing := range timings {
 		renumbered[i] = timing
 		if n, err := strconv.Atoi(timing.ID); err == nil {

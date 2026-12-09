@@ -3,6 +3,7 @@ package reader
 import (
 	"bytes"
 	"context"
+	_ "embed"
 	"fmt"
 	"strconv"
 	"strings"
@@ -18,6 +19,9 @@ import (
 
 	"app/concept"
 )
+
+//go:embed JOURNAL.md
+var journal string
 
 var Spec = concept.Spec{
 	Name:    "Reader view",
@@ -35,6 +39,7 @@ status: Article -> ready | failed`,
 		{ID: "read", Says: "After a page is extracted, opening it shows the article's title and text, cleanly laid out."},
 		{ID: "unreadable", Says: "If a page can't be fetched or has no article in it, opening it says so and links to the original."},
 	},
+	Journal: journal,
 }
 
 // ArticleStatus says whether an article could be read.

@@ -2,6 +2,7 @@ package bookmark
 
 import (
 	"context"
+	_ "embed"
 	"time"
 
 	"go.laravel.com/event"
@@ -9,6 +10,9 @@ import (
 
 	"app/concept"
 )
+
+//go:embed JOURNAL.md
+var journal string
 
 var Spec = concept.Spec{
 	Name:    "Bookmark",
@@ -23,6 +27,7 @@ url: Bookmark -> URL`,
 	Principles: []concept.Principle{
 		{ID: "keep", Says: "After you save a link, it stays in your list until you remove it."},
 	},
+	Journal: journal,
 }
 
 type Bookmark struct {

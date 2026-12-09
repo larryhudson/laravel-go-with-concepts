@@ -1,17 +1,44 @@
-// Package tts is a client for a text-to-speech service that turns an
-// article's paragraphs into streamable audio. TTS_URL, TTS_PUBLIC_URL and
+// Package speech is the Speech mechanism: a client for a text-to-speech
+// service that turns ordered text into audio. TTS_URL, TTS_PUBLIC_URL and
 // TTS_TOKEN configure it.
-package tts
+package speech
 
 import (
 	"context"
+	_ "embed"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 
 	"go.laravel.com/httpclient"
+
+	"app/concept"
 )
+
+//go:embed JOURNAL.md
+var journal string
+
+// Spec describes Speech for developers. Its users are concepts, such as
+// Narration, never people.
+var Spec = concept.Spec{
+	Name:    "Speech",
+	Types:   []string{"Segment"},
+	Purpose: "Turn ordered text into audio that can play while it's still being made, with when each part is spoken.",
+	State: `recording: ID -> Recording        -- held by the service
+segments: Recording -> seq Segment
+timing: Recording -> Segment -> Seconds`,
+	Actions: []concept.Action{
+		{Func: (*Client).Generate, Summary: "Starts recording a list of segments, or returns the recording the service already has for the same text."},
+		{Func: (*Client).Job, Summary: "Reports how far a recording has got, where its audio is, and when each segment starts."},
+		{Func: (*Client).Cancel, Summary: "Stops making a recording, keeping what's already finished."},
+	},
+	Principles: []concept.Principle{
+		{ID: "stream", Says: "After segments are sent, their audio can be played from a public address before the whole recording is finished."},
+		{ID: "cancel", Says: "Cancelling a recording that doesn't exist, or has already finished, is not an error, so callers can always clean up."},
+	},
+	Journal: journal,
+}
 
 type Client struct {
 	// URL is where this app reaches the service, PublicURL is where
