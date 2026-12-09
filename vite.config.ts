@@ -8,6 +8,34 @@ export default defineConfig({
     lint: {
         ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**'],
         options: { denyWarnings: true, typeAware: true, typeCheck: true },
+        // Concept components use only their own folder and the shared ui/ layer,
+        // and never talk to the server: pages compose concepts, as syncs/ does
+        // in Go. ui/ knows nothing about concepts.
+        overrides: [
+            {
+                files: ['resources/js/concepts/*/**', 'resources/js/ui/**'],
+                rules: {
+                    'no-restricted-imports': [
+                        'error',
+                        {
+                            paths: [
+                                {
+                                    name: '@inertiajs/react',
+                                    message: 'Concept and ui components are pure; the page calls the server.',
+                                },
+                            ],
+                            patterns: [
+                                {
+                                    group: ['../**', '@/**', '!@/ui/**'],
+                                    message:
+                                        'Concept components import only their own folder and @/ui; compose concepts in a page.',
+                                },
+                            ],
+                        },
+                    ],
+                },
+            },
+        ],
     },
     fmt: {
         printWidth: 120,

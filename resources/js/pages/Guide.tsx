@@ -1,3 +1,4 @@
+import { gestures } from '@/concepts';
 import AppLayout from '../layouts/AppLayout';
 
 interface Concept {
@@ -32,11 +33,18 @@ export default function Guide({ app, concepts }: { app: string; concepts: Concep
                             {concept.actions.map((a) => (
                                 <div key={a.name} className="contents">
                                     <dt className="font-semibold capitalize">{a.name}</dt>
-                                    <dd>{a.summary}</dd>
+                                    <dd className="flex flex-col gap-2">
+                                        {a.summary}
+                                        {gestures[concept.key]?.[a.name] && (
+                                            <div inert className="flex">
+                                                {gestures[concept.key][a.name]}
+                                            </div>
+                                        )}
+                                    </dd>
                                 </div>
                             ))}
                         </dl>
-                        {concept.worksWith && (
+                        {concept.worksWith?.length ? (
                             <>
                                 <h3 className="text-sm font-semibold uppercase tracking-wide text-stone-500">
                                     Works with
@@ -47,7 +55,7 @@ export default function Guide({ app, concepts }: { app: string; concepts: Concep
                                     ))}
                                 </ul>
                             </>
-                        )}
+                        ) : null}
                     </section>
                 ))}
             </div>

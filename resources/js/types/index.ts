@@ -1,20 +1,14 @@
+import type { Progress } from '@/concepts/progress/types';
+import type { Article } from '@/concepts/reader/types';
+
 export interface SharedProps {
     name: string;
     user: { name: string; email: string } | null;
     [key: string]: unknown;
 }
 
-export interface Article {
-    status: 'ready' | 'failed';
-    url: string;
-    title: string;
-    byline: string;
-    site_name: string;
-    excerpt: string;
-    content: string;
-    problem: string;
-}
-
+// A bookmark as the list and reader pages get it: Bookmark's own fields with
+// what Reader view and Reading progress know about it (handlers/bookmarks).
 export interface Item {
     id: number;
     url: string;
@@ -22,19 +16,4 @@ export interface Item {
     article: Article | null;
     fetching: boolean;
     progress: Progress | null;
-}
-
-export interface Progress {
-    paragraph: number;
-    within: number;
-    percent: number;
-    finishedAt: string | null;
-    updatedAt: string;
-}
-
-export interface Recording {
-    status: 'generating' | 'ready' | 'failed';
-    problem: string;
-    audioUrl: string;
-    timings: { id: string; start: number; end: number }[] | null;
 }

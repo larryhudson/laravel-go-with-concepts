@@ -9,7 +9,7 @@ This app is designed with Daniel Jackson's concepts (*The Essence of Software*).
 - **Load the `building-concepts` skill before adding or changing any user-facing feature**, concept, action, principle, or synchronization.
 - **Prefer familiar concepts** that users already know from other apps (Bookmark, Reader view, Download) over inventing new ones.
 - **One concept, one purpose.** A purpose is a user need, written in plain words. If a feature has two purposes, it's two concepts; if it duplicates an existing concept's purpose, extend that concept instead.
-- **Concepts are independent.** A concept never imports another concept and refers to other things only by ID. Concepts are connected only by synchronizations in `syncs/`.
+- **Concepts are independent, in Go and in React.** A concept never imports another concept and refers to other things only by ID. Concepts are connected only by synchronizations in `syncs/`, and on screen only by pages.
 - **The code is the documentation.** Every purpose, action, principle and sync carries a plain-English sentence, because `/guide` and `laravel concepts` are generated from them. Don't write separate docs: the `Spec` says what a concept is, and its `JOURNAL.md` says why it's designed that way.
 - **Principles are tested.** Every operational principle needs a scenario in the concept's `TestPrinciples`.
 
@@ -28,7 +28,9 @@ This app is designed with Daniel Jackson's concepts (*The Essence of Software*).
 - `jobs/` — Queued jobs.
 - `listeners/` — `listeners.All`, which is `syncs.App.Listeners()`. Concept events live in their concept package.
 - `database/` — Migrations, seeders, and factories.
-- `resources/js/pages/` — Inertia React page components.
+- `resources/js/ui/` — Generic widgets that know nothing about any concept.
+- `resources/js/concepts/<key>/` — Each concept's components and its `gestures.tsx` (which component performs each action, shown in `/guide`). They import only their own folder and `@/ui`, and never call the server; a lint rule enforces this.
+- `resources/js/pages/` — Inertia React pages: the frontend's composition. They call the server and connect concepts' components, as `syncs/` does in Go.
 - `tests/feature/` — Feature and direct component tests using `tests.New(t)`.
 
 ## Commands

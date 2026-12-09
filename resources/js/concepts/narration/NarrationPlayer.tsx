@@ -1,15 +1,15 @@
 import Hls from 'hls.js';
 import { useEffect, useRef, useState } from 'react';
-import { paragraphsOf } from '../paragraphs';
-import type { Recording } from '../types';
+import type { Recording } from './types';
 
 interface Props {
     recording: Recording;
-    title: React.RefObject<HTMLElement | null>;
-    content: React.RefObject<HTMLElement | null>;
+    // Called with the segment being spoken ("title", or a paragraph number),
+    // or null between segments, so the page can follow along in the text.
+    onSegment?: (segment: string | null, playing: boolean) => void;
 }
 
-export default function NarrationPlayer({ recording, title, content }: Props) {
+export default function NarrationPlayer({ recording, onSegment }: Props) {
     const audio = useRef<HTMLAudioElement>(null);
     // The source stays fixed once playback starts, even when the finished
     // recording replaces the growing stream...
@@ -37,34 +37,27 @@ export default function NarrationPlayer({ recording, title, content }: Props) {
         element.src = source;
     }, [source]);
 
+    const report = useRef(onSegment);
+    report.current = onSegment;
+
     useEffect(() => {
         const element = audio.current;
-        if (!element || !title.current || !content.current) return;
+        if (!element) return;
 
-        // Segment "title" is the title, and segment n is paragraph n.
-        const heading = title.current;
-        const paragraphs = paragraphsOf(content.current);
-        const spoken = (id: string) => (id === 'title' ? heading : paragraphs[Number(id)]);
-        let current: HTMLElement | undefined;
-
+        let current: string | null = null;
         const follow = () => {
             const time = element.currentTime;
             const timing = timings.current.findLast((t) => t.start <= time);
-            const next = timing && time < timing.end + 0.5 ? spoken(timing.id) : undefined;
+            const next = timing && time < timing.end + 0.5 ? timing.id : null;
             if (next === current) return;
 
-            current?.classList.remove('speaking');
-            next?.classList.add('speaking');
-            if (next && !element.paused) next.scrollIntoView({ block: 'center', behavior: 'smooth' });
             current = next;
+            report.current?.(next, !element.paused);
         };
 
         element.addEventListener('timeupdate', follow);
-        return () => {
-            element.removeEventListener('timeupdate', follow);
-            current?.classList.remove('speaking');
-        };
-    }, [title, content]);
+        return () => element.removeEventListener('timeupdate', follow);
+    }, []);
 
     return <audio ref={audio} controls className="w-full" />;
 }

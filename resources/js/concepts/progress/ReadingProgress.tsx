@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { paragraphsOf } from '../paragraphs';
-import type { Progress } from '../types';
+import ProgressBar from '@/ui/ProgressBar';
+import { MarkButton } from './Progress';
+import type { Place, Progress } from './types';
 
 interface Props {
-    bookmark: number;
     progress: Progress | null;
+    // The article's text, and its paragraphs in order, which the page gets
+    // from Reader view.
     content: React.RefObject<HTMLElement | null>;
+    paragraphs: (content: HTMLElement) => HTMLElement[];
+    onPlace: (place: Place, leaving: boolean) => void;
+    onFinish: () => void;
+    onUnread: () => void;
 }
 
 // Room left above a paragraph when jumping back to it, so the sticky player
@@ -14,18 +20,21 @@ const TOP = 112;
 
 // Reading progress on the reader page: opens the article where you left
 // off, remembers your place as you scroll, and marks the article finished
-// when you reach its end.
-export default function ReadingProgress({ bookmark, progress, content }: Props) {
+// when you reach its end. The page keys it by article, so it starts afresh
+// for each one.
+export default function ReadingProgress({ progress, content, paragraphs: find, onPlace, onFinish, onUnread }: Props) {
     const [percent, setPercent] = useState(progress?.percent ?? 0);
     const [finished, setFinished] = useState(Boolean(progress?.finishedAt));
     const sent = useRef(placeOf(progress));
     const finishedRef = useRef(finished);
     finishedRef.current = finished;
+    const report = useRef({ onPlace, onFinish });
+    report.current = { onPlace, onFinish };
 
     useEffect(() => {
         const element = content.current;
         if (!element) return;
-        const paragraphs = paragraphsOf(element);
+        const paragraphs = find(element);
 
         // Only your own scrolling moves your place: the jump back to it, and
         // the page reflowing as fonts and images arrive, must not...
@@ -69,12 +78,12 @@ export default function ReadingProgress({ bookmark, progress, content }: Props) 
             const now = measure();
             if (now.atEnd && !finishedRef.current) {
                 setFinished(true);
-                send('POST', `/bookmarks/${bookmark}/finish`);
+                report.current.onFinish();
             }
             const place = placeOf(now);
             if (JSON.stringify(place) === JSON.stringify(sent.current)) return;
             sent.current = place;
-            send('PUT', `/bookmarks/${bookmark}/place`, place, keepalive);
+            report.current.onPlace(place, keepalive);
         };
 
         const onScroll = () => {
@@ -99,11 +108,11 @@ export default function ReadingProgress({ bookmark, progress, content }: Props) 
             document.removeEventListener('visibilitychange', onVisibility);
         };
         // Only on opening the article: later prop updates must not jump the page...
-    }, [bookmark]);
+    }, []);
 
     const markFinished = () => {
         setFinished(true);
-        send('POST', `/bookmarks/${bookmark}/finish`);
+        onFinish();
     };
 
     const markUnread = () => {
@@ -111,23 +120,15 @@ export default function ReadingProgress({ bookmark, progress, content }: Props) 
         setPercent(0);
         sent.current = placeOf(null);
         window.scrollTo({ top: 0 });
-        send('DELETE', `/bookmarks/${bookmark}/place`);
+        onUnread();
     };
 
     return (
         <>
-            <div className="fixed inset-x-0 top-0 z-20 h-1 bg-transparent" aria-hidden>
-                <div className="h-full bg-stone-800 transition-[width]" style={{ width: `${percent}%` }} />
-            </div>
+            <ProgressBar percent={percent} className="fixed inset-x-0 top-0 z-20 h-1" />
             <p className="mt-2 flex items-center gap-3 text-sm text-stone-500">
                 <span>{finished ? 'Finished' : percent > 0 ? `${percent}% read` : 'Unread'}</span>
-                <button
-                    type="button"
-                    onClick={finished ? markUnread : markFinished}
-                    className="underline hover:text-stone-900"
-                >
-                    {finished ? 'Mark as unread' : 'Mark as finished'}
-                </button>
+                <MarkButton finished={finished} onMark={finished ? markUnread : markFinished} />
             </p>
         </>
     );
@@ -152,25 +153,6 @@ function settled(content: HTMLElement): Promise<unknown> {
     ]);
 }
 
-function placeOf(progress: Pick<Progress, 'paragraph' | 'within' | 'percent'> | null) {
+function placeOf(progress: Place | null): Place {
     return { paragraph: progress?.paragraph ?? 0, within: progress?.within ?? 0, percent: progress?.percent ?? 0 };
-}
-
-// Progress is saved in the background, so it doesn't follow the redirect
-// and drops the request quietly when offline...
-function send(method: string, url: string, body?: object, keepalive = false) {
-    const token = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1];
-
-    fetch(url, {
-        method,
-        keepalive,
-        redirect: 'manual',
-        credentials: 'same-origin',
-        headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-            ...(token ? { 'X-XSRF-TOKEN': decodeURIComponent(token) } : {}),
-        },
-        body: body ? JSON.stringify(body) : undefined,
-    }).catch(() => {});
 }

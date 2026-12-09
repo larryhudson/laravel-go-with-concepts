@@ -77,6 +77,14 @@ Handlers are the mapping from gestures to actions. A handler checks ownership (s
 
 Every listed action needs a gesture in the UI or a synchronization that calls it. An action with neither is a gap; Forget on Narration shipped without a button once.
 
+The frontend has the same three layers as the backend, and `npm run check` enforces them with a lint rule in `vite.config.ts`:
+
+- `resources/js/ui/`: generic widgets (`Button`) that know nothing about any concept. When two concepts need the same widget, move it here and make it generic rather than duplicating it.
+- `resources/js/concepts/<key>/`: one folder per concept, named by its `Spec.Key()`, holding the components that show its state and perform its actions, plus its prop types. They import only their own folder (`./`) and `@/ui/`. They are pure: data in, callbacks out, never `@inertiajs/react`, so they can be shown anywhere, including the guide.
+- `resources/js/pages/`: the composition, like `syncs/`. A page fetches nothing itself beyond its props, calls the server (`router.post`), and connects concepts. When one concept's component needs to show another's, give it `children` or a callback and let the page fill it: the narration player reports which segment it's speaking, and the page uses Reader view's `paragraphsOf` to highlight that paragraph.
+
+Each concept folder has a `gestures.tsx` mapping its action names (lowercase, as `laravel concepts` prints them) to the component that performs each action, registered in `resources/js/concepts/index.ts`. The guide shows those components, inert, next to each action's summary. Reader view has no gestures, because its actions run through synchronizations. A concept whose actions run on the device keeps that code in its folder too (`concepts/download/device.ts` talks to the service worker); its view components stay pure. `resources/js/components/` holds only page wiring that belongs to no concept, such as `RefreshWhileFetching`.
+
 ## 5. Tests
 
 - `concepts/<name>/<name>_test.go` has `TestPrinciples`, calling `concepttest.Principles(t, Spec, map[string]func(*testing.T){...})` with one scenario per principle ID. Missing or extra scenarios fail. Each scenario runs the principle's story through the actions and asserts what the user would observe.
