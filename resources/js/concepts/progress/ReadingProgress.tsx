@@ -74,10 +74,16 @@ export default function ReadingProgress({ progress, content, paragraphs: find, o
             };
         };
 
+        // When you leave the page within the app, the article is already
+        // detached by the time this saves, and a detached article measures as
+        // read to the end, so leaving uses the last measurement from scrolling.
+        let latest: ReturnType<typeof measure> | undefined;
+
         const save = (keepalive = false) => {
             window.clearTimeout(timer);
             if (!reading) return;
-            const now = measure();
+            const now = element.isConnected ? measure() : latest;
+            if (!now) return;
             if (now.atEnd && !finishedRef.current) {
                 setFinished(true);
                 report.current.onFinish();
@@ -89,7 +95,8 @@ export default function ReadingProgress({ progress, content, paragraphs: find, o
         };
 
         const onScroll = () => {
-            setPercent(measure().percent);
+            latest = measure();
+            setPercent(latest.percent);
             window.clearTimeout(timer);
             timer = window.setTimeout(save, 1000);
         };
