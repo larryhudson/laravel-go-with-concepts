@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strconv"
 	"time"
 
@@ -66,12 +67,13 @@ type Forgotten struct {
 	Item int64
 }
 
-// Narrate records the paragraphs, in order, with segment IDs "0", "1" and so
-// on, so the reader can follow along paragraph by paragraph.
+// Narrate records the title, as segment "title", then the paragraphs, as
+// segments "0", "1" and so on, so a timing's ID is the paragraph number and
+// the reader can follow along paragraph by paragraph.
 func Narrate(ctx context.Context, item int64, title string, paragraphs []string) (Recording, error) {
-	segments := make([]tts.Segment, len(paragraphs))
-	for i, text := range paragraphs {
-		segments[i] = tts.Segment{ID: strconv.Itoa(i), Text: text}
+	segments := []tts.Segment{{ID: "title", Text: title}}
+	for n, text := range paragraphs {
+		segments = append(segments, tts.Segment{ID: strconv.Itoa(n), Text: text})
 	}
 
 	job, err := services.From(ctx).TTS.Generate(ctx, "read-later:"+strconv.FormatInt(item, 10), title, segments)
@@ -134,7 +136,7 @@ func Find(ctx context.Context, item int64) (*Recording, error) {
 }
 
 func recording(job tts.Job) Recording {
-	r := Recording{Status: Generating, Timings: job.Timings}
+	r := Recording{Status: Generating, Timings: renumbered(job.Timings)}
 	if job.AudioURL != nil && job.Playable {
 		r.AudioURL = *job.AudioURL
 	}
@@ -151,4 +153,27 @@ func recording(job tts.Job) Recording {
 	}
 
 	return r
+}
+
+// renumbered gives timings from recordings made before the title had its own
+// segment the IDs they would have now: those spoke the title as "0" and
+// paragraph n as n+1. The title is always the first segment spoken, so a
+// recording with timings but none for "title" is one of those.
+func renumbered(timings []tts.Timing) []tts.Timing {
+	if len(timings) == 0 || slices.ContainsFunc(timings, func(t tts.Timing) bool { return t.ID == "title" }) {
+		return timings
+	}
+
+	renumbered := make([]tts.Timing, len(timings))
+	for i, timing := range timings {
+		renumbered[i] = timing
+		if n, err := strconv.Atoi(timing.ID); err == nil {
+			renumbered[i].ID = strconv.Itoa(n - 1)
+		}
+		if timing.ID == "0" {
+			renumbered[i].ID = "title"
+		}
+	}
+
+	return renumbered
 }

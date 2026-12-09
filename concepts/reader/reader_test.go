@@ -3,10 +3,13 @@ package reader_test
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"go.laravel.com/httpclienttest"
+	"go.laravel.com/model"
+	"golang.org/x/net/html"
 
 	"app/concept/concepttest"
 	"app/concepts/reader"
@@ -78,14 +81,57 @@ func find(t *testing.T, ctx context.Context, item int64) reader.Article {
 	return *article
 }
 
-func TestParagraphsAreTheInnermostBlocksInReadingOrder(t *testing.T) {
-	content := `<div><h2>Kit</h2><ul><li><p>A jacket that   breathes.</p></li><li>Wool <em>socks</em>.</li></ul>` +
-		`<p> </p><blockquote><p>Pack light.</p></blockquote><div>Loose text outside any block.</div><pre>tar -xzf kit.tgz</pre></div>`
+const kit = `<div><h2>Kit</h2><ul><li><p>A jacket that   breathes.</p></li><li>Wool <em>socks</em>.</li></ul>` +
+	`<p> </p><blockquote><p>Pack light.</p></blockquote><div>Loose text outside any block.</div><pre>tar -xzf kit.tgz</pre></div>`
 
-	got := reader.Paragraphs(content)
+func TestParagraphsAreTheInnermostBlocksInReadingOrder(t *testing.T) {
+	got := reader.Paragraphs(kit)
 
 	want := []string{"Kit", "A jacket that breathes.", "Wool socks.", "Pack light.", "Loose text outside any block.", "tar -xzf kit.tgz"}
 	if !slices.Equal(got, want) {
 		t.Errorf("Paragraphs = %q, want %q", got, want)
 	}
+}
+
+// The reader page finds paragraphs only by data-paragraph, so the numbered
+// blocks must be exactly the paragraphs, numbered from 0 in reading order.
+func TestReadContentNumbersTheSameParagraphs(t *testing.T) {
+	client := tests.New(t)
+	content := kit + `<p>Text with <br> a break.</p><table><tr><th>Item</th><td>Tent <b>(2kg)</b></td></tr></table>` +
+		`<figure><img src="map.png"><figcaption>The route.</figcaption></figure><div><div> </div></div><p>Last.</p>`
+	if err := model.Create(client.Context(), &reader.Article{ItemID: 43, Status: reader.Ready, Content: content}); err != nil {
+		t.Fatal(err)
+	}
+
+	read := find(t, client.Context(), 43)
+
+	doc, err := html.Parse(strings.NewReader(read.Content))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var numbered []string
+	for node := range doc.Descendants() {
+		for _, attr := range node.Attr {
+			if attr.Key == "data-paragraph" {
+				if attr.Val != strconv.Itoa(len(numbered)) {
+					t.Errorf("paragraph %d is numbered %q", len(numbered), attr.Val)
+				}
+				numbered = append(numbered, strings.Join(strings.Fields(textIn(node)), " "))
+			}
+		}
+	}
+	if want := reader.Paragraphs(content); len(want) == 0 || !slices.Equal(numbered, want) {
+		t.Errorf("numbered blocks = %q, want Paragraphs %q", numbered, want)
+	}
+}
+
+func textIn(node *html.Node) string {
+	var text strings.Builder
+	for inner := range node.Descendants() {
+		if inner.Type == html.TextNode {
+			text.WriteString(inner.Data)
+		}
+	}
+
+	return text.String()
 }

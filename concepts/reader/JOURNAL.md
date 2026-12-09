@@ -19,3 +19,9 @@ Reader view still knows nothing about Narration. The Listen handler reads paragr
 ## 2026-12-09: Reading progress counts the same paragraphs
 
 Reading progress stores your place as a paragraph number in the same numbering, so the paragraph contract now has three users. The browser half moved from `NarrationPlayer.tsx` to `resources/js/paragraphs.ts`, which the player and the reading-progress component share; keep it in step with `blocks` in `reader.go`.
+
+## 2026-12-09: Reader view numbers the paragraphs
+
+The paragraph rule lived in two copies that had to be kept in step by hand: `blocks` here and a selector in `resources/js/paragraphs.ts`. If they drifted, the narration highlight and the saved reading place pointed at the wrong paragraph and nothing failed. Now this concept is the only place that decides what a paragraph is. Paragraphs are part of Reader view's state, numbered from 0 in reading order, and other concepts refer to one by its number, as they refer to a bookmark by its ID. We didn't make Paragraph a concept of its own: it has no purpose a user would recognise apart from reading the article.
+
+The content `Find` and `ForItems` return marks each paragraph with `data-paragraph="n"`, and the reader page finds paragraphs only by that attribute. The numbering happens when the article is read, not when it's extracted, so articles saved before this get numbers without a backfill, and a change to the rule renumbers every article at once. A test checks that the numbered blocks are exactly `Paragraphs()` for the same content.

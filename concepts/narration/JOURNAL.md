@@ -27,3 +27,9 @@ Forget first shipped with only a synchronization (on bookmark removal) and no ge
 Saving a link doesn't start a narration, and neither does saving the list offline. The service makes one recording at a time and accepts at most four jobs, so narrating every save would fill its queue and take control from the user: Jackson's over-synchronization. A "Narrate new saves" setting may come later as an opt-in `bookmark.Save → narration.Narrate` synchronization, so narrations are ready by the time a phone downloads the list.
 
 Voice is the service default (Toby). A voice choice can be a setting later.
+
+## 2026-12-09: The title is segment "title", paragraphs keep their numbers
+
+Narration used to send the title as segment "0", so segment n was paragraph n-1 and the player had to know about the offset. Now the title is segment "title" and paragraph n is segment "n", the same number Reader view gives it, so a timing's ID is the paragraph number.
+
+The service keeps each recording's timings with the IDs it was sent, and its cache key includes the IDs, so recordings made before this keep the old numbering for as long as the service keeps them. `Find` renumbers their timings as it reads them: the title is always spoken first, so a recording with timings but none for "title" is an older one. This avoids a column recording which numbering each row uses. It can go once no older recording is left in the service's cache.

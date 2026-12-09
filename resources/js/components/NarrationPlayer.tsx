@@ -3,12 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import { paragraphsOf } from '../paragraphs';
 import type { Recording } from '../types';
 
-// The paragraphs the server narrated, in the same order: segment "0" is the
-// title, and segment n is the nth innermost non-empty block of the article.
-function spokenElements(title: HTMLElement, content: HTMLElement): HTMLElement[] {
-    return [title, ...paragraphsOf(content)];
-}
-
 interface Props {
     recording: Recording;
     title: React.RefObject<HTMLElement | null>;
@@ -47,13 +41,16 @@ export default function NarrationPlayer({ recording, title, content }: Props) {
         const element = audio.current;
         if (!element || !title.current || !content.current) return;
 
-        const spoken = spokenElements(title.current, content.current);
+        // Segment "title" is the title, and segment n is paragraph n.
+        const heading = title.current;
+        const paragraphs = paragraphsOf(content.current);
+        const spoken = (id: string) => (id === 'title' ? heading : paragraphs[Number(id)]);
         let current: HTMLElement | undefined;
 
         const follow = () => {
             const time = element.currentTime;
             const timing = timings.current.findLast((t) => t.start <= time);
-            const next = timing && time < timing.end + 0.5 ? spoken[Number(timing.id)] : undefined;
+            const next = timing && time < timing.end + 0.5 ? spoken(timing.id) : undefined;
             if (next === current) return;
 
             current?.classList.remove('speaking');

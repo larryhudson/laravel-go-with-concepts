@@ -1,6 +1,7 @@
 package narration_test
 
 import (
+	"slices"
 	"testing"
 
 	"go.laravel.com/httpclienttest"
@@ -24,7 +25,7 @@ func TestPrinciples(t *testing.T) {
 				"audio_url": "/media/" + job + "/sig/index.m3u8", "timings": []any{},
 			}).WithStatus(202))
 
-			recording, err := narration.Narrate(client.Context(), 7, "On Gardens", []string{"On Gardens", "A garden is a slow argument."})
+			recording, err := narration.Narrate(client.Context(), 7, "On Gardens", []string{"A garden is a slow argument.", "Plant for the garden you have."})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -36,8 +37,11 @@ func TestPrinciples(t *testing.T) {
 				body, _ := req.JSON[struct {
 					Segments []tts.Segment `json:"segments"`
 				}]()
-				return req.Header.Get("Authorization") == "Bearer secret" && len(body.Segments) == 2 &&
-					body.Segments[1] == tts.Segment{ID: "1", Text: "A garden is a slow argument."}
+				return req.Header.Get("Authorization") == "Bearer secret" && slices.Equal(body.Segments, []tts.Segment{
+					{ID: "title", Text: "On Gardens"},
+					{ID: "0", Text: "A garden is a slow argument."},
+					{ID: "1", Text: "Plant for the garden you have."},
+				})
 			})
 		},
 		"again": func(t *testing.T) {
@@ -45,14 +49,14 @@ func TestPrinciples(t *testing.T) {
 			complete := httpclienttest.JSON(map[string]any{
 				"id": job, "status": "complete", "playable": true,
 				"audio_url": "/media/" + job + "/sig/audio.m4a",
-				"timings":   []map[string]any{{"id": "0", "start": 0, "end": 1.5}},
+				"timings":   []map[string]any{{"id": "title", "start": 0, "end": 1.5}},
 			})
 			httpclienttest.New(client).
 				Respond("tts.test/v1/articles/*", complete).
 				Respond("tts.test/v1/articles", complete)
 
 			for range 2 {
-				if _, err := narration.Narrate(client.Context(), 7, "On Gardens", []string{"On Gardens"}); err != nil {
+				if _, err := narration.Narrate(client.Context(), 7, "On Gardens", []string{"A garden is a slow argument."}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -74,7 +78,7 @@ func TestPrinciples(t *testing.T) {
 				})).
 				Respond("tts.test/v1/articles", httpclienttest.JSON(map[string]any{"id": job, "status": "queued"}).WithStatus(202))
 
-			if _, err := narration.Narrate(client.Context(), 7, "On Gardens", []string{"On Gardens"}); err != nil {
+			if _, err := narration.Narrate(client.Context(), 7, "On Gardens", []string{"A garden is a slow argument."}); err != nil {
 				t.Fatal(err)
 			}
 
@@ -86,7 +90,7 @@ func TestPrinciples(t *testing.T) {
 				t.Errorf("recording = %+v, want a failed recording that says why", recording)
 			}
 
-			if _, err := narration.Narrate(client.Context(), 7, "On Gardens", []string{"On Gardens"}); err != nil {
+			if _, err := narration.Narrate(client.Context(), 7, "On Gardens", []string{"A garden is a slow argument."}); err != nil {
 				t.Fatal(err)
 			}
 			service.AssertSent(func(req *httpclienttest.Request) bool {
@@ -94,6 +98,46 @@ func TestPrinciples(t *testing.T) {
 			})
 		},
 	})
+}
+
+// Recordings made before the title had its own segment spoke it as "0" and
+// paragraph n as n+1. The service keeps their timings with those IDs, so a
+// timing's ID must still come back as its paragraph number.
+func TestTimingIDsAreParagraphNumbersForOlderRecordingsToo(t *testing.T) {
+	for name, c := range map[string]struct{ stored, want []string }{
+		"older":      {stored: []string{"0", "1", "2"}, want: []string{"title", "0", "1"}},
+		"newer":      {stored: []string{"title", "0", "1"}, want: []string{"title", "0", "1"}},
+		"generating": {stored: []string{}, want: []string{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := withService(t)
+			timings := make([]map[string]any, len(c.stored))
+			for i, id := range c.stored {
+				timings[i] = map[string]any{"id": id, "start": float64(i), "end": float64(i) + 0.9}
+			}
+			httpclienttest.New(client).Respond("tts.test/v1/articles*", httpclienttest.JSON(map[string]any{
+				"id": job, "status": "complete", "playable": true, "audio_url": "/media/" + job + "/sig/audio.m4a", "timings": timings,
+			}))
+			if _, err := narration.Narrate(client.Context(), 7, "On Gardens", []string{"A garden is a slow argument."}); err != nil {
+				t.Fatal(err)
+			}
+
+			recording, err := narration.Find(client.Context(), 7)
+			if err != nil || recording == nil {
+				t.Fatalf("Find = %v, %v", recording, err)
+			}
+			got := []string{}
+			for i, timing := range recording.Timings {
+				got = append(got, timing.ID)
+				if timing.Start != float64(i) {
+					t.Errorf("timing %q starts at %v, want %v", timing.ID, timing.Start, i)
+				}
+			}
+			if !slices.Equal(got, c.want) {
+				t.Errorf("timing IDs = %q, want %q", got, c.want)
+			}
+		})
+	}
 }
 
 func withService(t *testing.T) *laraveltest.Client {

@@ -29,8 +29,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Abort(http.StatusConflict)
 	}
 
-	paragraphs := append([]string{article.Title}, reader.Paragraphs(article.Content)...)
-	if _, err := narration.Narrate(r, saved.ID, article.Title, paragraphs); err != nil {
+	if _, err := narration.Narrate(r, saved.ID, article.Title, reader.Paragraphs(article.Content)); err != nil {
 		slog.WarnContext(r, "Couldn't start a narration.", "bookmark", saved.ID, "error", err)
 		r.Session().Flash("status", "Narration couldn't start. Try again in a minute.")
 	}

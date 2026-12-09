@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -24,6 +25,7 @@ var Spec = concept.Spec{
 	Purpose: "Read a page's text without the clutter.",
 	State: `article: Item -> Article
 title, byline, site, content: Article -> Text
+paragraphs: Article -> seq Text
 status: Article -> ready | failed`,
 	Actions: []concept.Action{
 		{Func: Extract, Summary: "Fetches a page and keeps its title and article text."},
@@ -100,7 +102,9 @@ func Forget(ctx context.Context, item int64) error {
 	return event.Dispatch(ctx, Forgotten{Item: item})
 }
 
-// Find returns the article for an item, if it has been extracted.
+// Find returns the article for an item, if it has been extracted, with its
+// paragraphs numbered. Numbering as it's read, rather than when it's stored,
+// numbers articles saved before numbering existed too.
 func Find(ctx context.Context, item int64) (*Article, error) {
 	article, err := model.Query[Article]().WhereEq("item_id", item).First(ctx)
 	if db.IsNotFound(err) {
@@ -110,10 +114,13 @@ func Find(ctx context.Context, item int64) (*Article, error) {
 		return nil, err
 	}
 
+	article.Content = number(article.Content)
+
 	return &article, nil
 }
 
-// ForItems returns the extracted articles for the items, keyed by item.
+// ForItems returns the extracted articles for the items, keyed by item,
+// with their paragraphs numbered as Find numbers them.
 func ForItems(ctx context.Context, items []int64) (map[int64]Article, error) {
 	articles, err := model.Query[Article]().WhereIn("item_id", items).Get(ctx)
 	if err != nil {
@@ -122,6 +129,7 @@ func ForItems(ctx context.Context, items []int64) (map[int64]Article, error) {
 
 	byItem := make(map[int64]Article, len(articles))
 	for _, article := range articles {
+		article.Content = number(article.Content)
 		byItem[article.ItemID] = article
 	}
 
@@ -169,31 +177,69 @@ func shorten(text string, limit int) string {
 	return cut + "…"
 }
 
-// Paragraphs returns the text of each innermost block in the article
-// content, in reading order, skipping empty ones. The reader page numbers
-// the same blocks the same way, so the two can refer to a paragraph by its
-// position...
+// Paragraphs returns the text of each paragraph in the article content, in
+// order, so paragraph n is Paragraphs(content)[n]. The content Find returns
+// marks the same paragraphs with data-paragraph="n".
 func Paragraphs(content string) []string {
 	doc, err := html.Parse(strings.NewReader(content))
 	if err != nil {
 		return nil
 	}
 
-	var paragraphs []string
+	var texts []string
+	for _, p := range paragraphs(doc) {
+		texts = append(texts, flatten(textOf(p)))
+	}
+
+	return texts
+}
+
+// number marks each paragraph in the content with data-paragraph="n", so the
+// reader page can find paragraph n without its own idea of what counts as one.
+func number(content string) string {
+	if content == "" {
+		return content
+	}
+	doc, err := html.Parse(strings.NewReader(content))
+	if err != nil {
+		return content
+	}
+
+	for n, p := range paragraphs(doc) {
+		p.Attr = append(p.Attr, html.Attribute{Key: "data-paragraph", Val: strconv.Itoa(n)})
+	}
+
+	var numbered strings.Builder
 	for node := range doc.Descendants() {
-		if !isBlock(node) || hasBlockInside(node) {
-			continue
-		}
-		if text := strings.Join(strings.Fields(textOf(node)), " "); text != "" {
-			paragraphs = append(paragraphs, text)
+		if node.Type == html.ElementNode && node.Data == "body" {
+			for child := range node.ChildNodes() {
+				if err := html.Render(&numbered, child); err != nil {
+					return content
+				}
+			}
+			break
 		}
 	}
 
-	return paragraphs
+	return numbered.String()
 }
 
-// Blocks are the elements that can hold a paragraph. Keep this list the same
-// as paragraphSelector in resources/js/paragraphs.ts...
+// paragraphs are the innermost non-empty blocks, in reading order.
+func paragraphs(doc *html.Node) []*html.Node {
+	var found []*html.Node
+	for node := range doc.Descendants() {
+		if isBlock(node) && !hasBlockInside(node) && flatten(textOf(node)) != "" {
+			found = append(found, node)
+		}
+	}
+
+	return found
+}
+
+func flatten(text string) string {
+	return strings.Join(strings.Fields(text), " ")
+}
+
 var blocks = map[string]bool{
 	"p": true, "h1": true, "h2": true, "h3": true, "h4": true, "h5": true, "h6": true,
 	"li": true, "blockquote": true, "pre": true, "div": true, "figcaption": true, "td": true, "th": true, "dd": true, "dt": true,
