@@ -35,10 +35,13 @@ timing: Recording -> Paragraph -> Seconds`,
 	},
 }
 
+// RecordingStatus says how far along a recording is.
+type RecordingStatus string
+
 const (
-	Generating = "generating"
-	Ready      = "ready"
-	Failed     = "failed"
+	Generating RecordingStatus = "generating"
+	Ready      RecordingStatus = "ready"
+	Failed     RecordingStatus = "failed"
 )
 
 // Narration links an item to its recording on the text-to-speech service,
@@ -53,10 +56,10 @@ type Narration struct {
 
 // Recording is a narration as listeners see it.
 type Recording struct {
-	Status   string       `json:"status"`
-	Problem  string       `json:"problem"`
-	AudioURL string       `json:"audioUrl"`
-	Timings  []tts.Timing `json:"timings"`
+	Status   RecordingStatus `json:"status"`
+	Problem  string          `json:"problem"`
+	AudioURL string          `json:"audioUrl"`
+	Timings  []tts.Timing    `json:"timings"`
 }
 
 type Narrated struct {

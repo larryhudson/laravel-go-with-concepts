@@ -37,6 +37,21 @@ type Item struct {
 	Progress *progress.Progress `json:"progress"`
 }
 
+// IndexPage is your list.
+type IndexPage struct {
+	Bookmarks []Item `json:"bookmarks"`
+}
+
+func (IndexPage) Component() string { return "Bookmarks/Index" }
+
+// ShowPage is one bookmark in the reader, with its narration if it has one.
+type ShowPage struct {
+	Bookmark  Item                 `json:"bookmark"`
+	Narration *narration.Recording `json:"narration"`
+}
+
+func (ShowPage) Component() string { return "Bookmarks/Show" }
+
 func Index(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 
@@ -72,7 +87,7 @@ func Index(r *web.Request) *web.Response {
 		items[i] = item
 	}
 
-	return inertia.Render("Bookmarks/Index", inertia.Props{"bookmarks": items})
+	return inertia.RenderPage(IndexPage{Bookmarks: items})
 }
 
 func Store(r *web.Request) *web.Response {
@@ -111,7 +126,7 @@ func Show(r *web.Request) *web.Response {
 
 	item := Item{ID: saved.ID, URL: saved.URL, SavedAt: saved.CreatedAt, Article: article, Fetching: article == nil, Progress: place}
 
-	return inertia.Render("Bookmarks/Show", inertia.Props{"bookmark": item, "narration": recording})
+	return inertia.RenderPage(ShowPage{Bookmark: item, Narration: recording})
 }
 
 func Destroy(r *web.Request) *web.Response {

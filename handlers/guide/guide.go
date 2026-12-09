@@ -5,8 +5,28 @@ import (
 	"go.laravel.com/web"
 
 	"app/concept"
+	"app/concepts/bookmark"
+	"app/concepts/progress"
+	"app/concepts/reader"
 	"app/syncs"
 )
+
+// GuidePage is the user guide: every concept in dependence order, and one example
+// bookmark to show them with.
+type GuidePage struct {
+	App      string    `json:"app"`
+	Concepts []Concept `json:"concepts"`
+	Example  Example   `json:"example"`
+}
+
+func (GuidePage) Component() string { return "Guide" }
+
+// Example is the same saved link as each concept describes it.
+type Example struct {
+	Bookmark bookmark.Bookmark `json:"bookmark"`
+	Article  reader.Article    `json:"article"`
+	Progress progress.Progress `json:"progress"`
+}
 
 type Concept struct {
 	Key        string   `json:"key"`
@@ -30,7 +50,11 @@ func Show(r *web.Request) *web.Response {
 		concepts[i] = describe(spec)
 	}
 
-	return inertia.Render("Guide", inertia.Props{"app": syncs.App.Name, "concepts": concepts})
+	return inertia.RenderPage(GuidePage{
+		App:      syncs.App.Name,
+		Concepts: concepts,
+		Example:  Example{Bookmark: bookmark.Example, Article: reader.Example, Progress: progress.Example},
+	})
 }
 
 func describe(spec concept.Spec) Concept {

@@ -33,6 +33,10 @@ type Bookmark struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+// Example is the bookmark the guide uses to show what a saved link looks
+// like. Other concepts' examples describe the same item, by its ID.
+var Example = Bookmark{ID: 1, URL: "https://example.com/the-art-of-slow-reading"}
+
 type Saved struct {
 	Bookmark int64
 	URL      string

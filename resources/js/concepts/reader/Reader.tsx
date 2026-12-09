@@ -1,4 +1,4 @@
-import type { Article } from './types';
+import type { Article } from '@/types/generated';
 
 // Reader view's state: the article in a bookmark's row, and the article
 // itself. Its actions, extract and forget, run through synchronizations, so

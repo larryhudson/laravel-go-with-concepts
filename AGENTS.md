@@ -37,6 +37,7 @@ This app is designed with Daniel Jackson's concepts (*The Essence of Software*).
 
 - Run tests: `go test ./...` (filter by name, e.g. `go test ./tests/feature -run Posts`)
 - Print the app's concepts and synchronizations: `laravel concepts`
+- Regenerate the frontend's types from the Go page props and specs: `laravel types` (`npm run build` runs it; a test fails if it's stale)
 - Run app commands: `laravel <command>` (on PATH in login shells, from `~/.laravel/bin`; e.g. `laravel route:list`, `laravel list`, `laravel migrate`), or `go run . <command>` if the `laravel` CLI is not installed
 - Vet Go: `go vet ./...`
 - Format Go: `gofmt -w .`

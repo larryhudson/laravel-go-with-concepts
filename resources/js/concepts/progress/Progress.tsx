@@ -1,6 +1,6 @@
 import Button from '@/ui/Button';
 import ProgressBar from '@/ui/ProgressBar';
-import type { Progress } from './types';
+import type { Progress } from '@/types/generated';
 
 // Reading progress's state in the list: the tabs it sorts bookmarks into,
 // and how far through each one you are.

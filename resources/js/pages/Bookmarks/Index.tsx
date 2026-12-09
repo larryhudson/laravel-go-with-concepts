@@ -8,9 +8,10 @@ import { emptyTab, ProgressSummary, type ProgressTab, progressTabs, tabOf } from
 import { ArticleSummary } from '@/concepts/reader/Reader';
 import Tabs from '@/ui/Tabs';
 import AppLayout from '../../layouts/AppLayout';
-import type { Item } from '../../types';
+import type { IndexPage } from '@/types/generated';
 
-export default function Index({ bookmarks }: { bookmarks: Item[] }) {
+export default function Index({ bookmarks: saved }: IndexPage) {
+    const bookmarks = saved ?? [];
     const { errors } = usePage<{ errors: Record<string, string> }>().props;
     const offline = useOfflineList();
     const [saving, setSaving] = useState(false);

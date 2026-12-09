@@ -1,6 +1,6 @@
 import Hls from 'hls.js';
 import { useEffect, useRef, useState } from 'react';
-import type { Recording } from './types';
+import type { Recording } from '@/types/generated';
 
 interface Props {
     recording: Recording;

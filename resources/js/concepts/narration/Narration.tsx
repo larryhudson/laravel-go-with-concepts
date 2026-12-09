@@ -1,5 +1,5 @@
 import Button from '@/ui/Button';
-import type { Recording } from './types';
+import type { Recording } from '@/types/generated';
 
 // Narration's gestures and state on a page. Narrate is the Listen button and
 // Forget is Remove narration; the page decides what pressing them does.

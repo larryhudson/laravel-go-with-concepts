@@ -26,7 +26,7 @@ export default defineConfig({
                             ],
                             patterns: [
                                 {
-                                    group: ['../**', '@/**', '!@/ui/**'],
+                                    group: ['../**', '@/**', '!@/ui/**', '!@/types/generated'],
                                     message:
                                         'Concept components import only their own folder and @/ui; compose concepts in a page.',
                                 },
@@ -41,7 +41,7 @@ export default defineConfig({
         printWidth: 120,
         tabWidth: 4,
         singleQuote: true,
-        ignorePatterns: ['**/*.md', 'resources/views/**'],
+        ignorePatterns: ['**/*.md', 'resources/views/**', 'resources/js/types/generated.ts'],
     },
     plugins: lazyPlugins(() => [
         laravel({

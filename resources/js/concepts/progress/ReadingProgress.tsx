@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import ProgressBar from '@/ui/ProgressBar';
 import { MarkButton } from './Progress';
-import type { Place, Progress } from './types';
+import type { Progress } from '@/types/generated';
+
+export type Place = Pick<Progress, 'paragraph' | 'within' | 'percent'>;
 
 interface Props {
     progress: Progress | null;

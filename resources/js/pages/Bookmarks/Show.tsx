@@ -3,15 +3,13 @@ import { useRef, useState } from 'react';
 import RefreshWhileFetching from '../../components/RefreshWhileFetching';
 import Narration from '@/concepts/narration/Narration';
 import NarrationPlayer from '@/concepts/narration/NarrationPlayer';
-import type { Recording } from '@/concepts/narration/types';
-import ReadingProgress from '@/concepts/progress/ReadingProgress';
-import type { Place } from '@/concepts/progress/types';
+import ReadingProgress, { type Place } from '@/concepts/progress/ReadingProgress';
 import { paragraphsOf } from '@/concepts/reader/paragraphs';
 import { ArticleView } from '@/concepts/reader/Reader';
 import AppLayout from '../../layouts/AppLayout';
-import type { Item } from '../../types';
+import type { ShowPage } from '@/types/generated';
 
-export default function Show({ bookmark, narration }: { bookmark: Item; narration: Recording | null }) {
+export default function Show({ bookmark, narration }: ShowPage) {
     const article = bookmark.article;
     const { status } = usePage<{ status: string | null }>().props;
     const title = useRef<HTMLHeadingElement>(null);

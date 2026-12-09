@@ -37,31 +37,45 @@ status: Article -> ready | failed`,
 	},
 }
 
+// ArticleStatus says whether an article could be read.
+type ArticleStatus string
+
 const (
-	Ready  = "ready"
-	Failed = "failed"
+	Ready  ArticleStatus = "ready"
+	Failed ArticleStatus = "failed"
 )
 
 type Article struct {
-	ID        int64     `json:"id"`
-	ItemID    int64     `json:"item_id"`
-	URL       string    `json:"url"`
-	Status    string    `json:"status"`
-	Title     string    `json:"title"`
-	Byline    string    `json:"byline"`
-	SiteName  string    `json:"site_name"`
-	Excerpt   string    `json:"excerpt"`
-	Content   string    `json:"content"`
-	Problem   string    `json:"problem"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID        int64         `json:"id"`
+	ItemID    int64         `json:"item_id"`
+	URL       string        `json:"url"`
+	Status    ArticleStatus `json:"status"`
+	Title     string        `json:"title"`
+	Byline    string        `json:"byline"`
+	SiteName  string        `json:"site_name"`
+	Excerpt   string        `json:"excerpt"`
+	Content   string        `json:"content"`
+	Problem   string        `json:"problem"`
+	CreatedAt time.Time     `json:"created_at"`
+	UpdatedAt time.Time     `json:"updated_at"`
 }
 
 func (Article) TableName() string { return "reader_articles" }
 
+// Example is the article the guide shows for the example bookmark.
+var Example = Article{
+	ItemID:   1,
+	URL:      "https://example.com/the-art-of-slow-reading",
+	Status:   Ready,
+	Title:    "The Art of Slow Reading",
+	Byline:   "Ada Park",
+	SiteName: "Example Essays",
+	Excerpt:  "Reading slowly isn't a failure of speed. It's a way of paying attention.",
+}
+
 type Extracted struct {
 	Item   int64
-	Status string
+	Status ArticleStatus
 }
 
 type Forgotten struct {
@@ -74,11 +88,12 @@ var sanitizer = bluemonday.UGCPolicy()
 // read is recorded as failed rather than returned as an error, so a dead
 // link doesn't retry forever...
 func Extract(ctx context.Context, item int64, url string) error {
-	values := db.Values{"url": url, "status": Ready, "problem": ""}
+	status := Ready
+	values := db.Values{"url": url, "problem": ""}
 
 	parsed, problem := fetch(ctx, url)
 	if problem != "" {
-		values["status"], values["problem"] = Failed, problem
+		status, values["problem"] = Failed, problem
 	} else {
 		values["title"] = parsed.Title()
 		values["byline"] = parsed.Byline()
@@ -87,11 +102,12 @@ func Extract(ctx context.Context, item int64, url string) error {
 		values["content"] = render(parsed)
 	}
 
+	values["status"] = string(status)
 	if _, _, err := model.UpdateOrCreate[Article](ctx, db.Values{"item_id": item}, values); err != nil {
 		return fmt.Errorf("recording article for item %d: %w", item, err)
 	}
 
-	return event.Dispatch(ctx, Extracted{Item: item, Status: values["status"].(string)})
+	return event.Dispatch(ctx, Extracted{Item: item, Status: status})
 }
 
 func Forget(ctx context.Context, item int64) error {

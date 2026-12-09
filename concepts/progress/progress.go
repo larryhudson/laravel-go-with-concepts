@@ -47,6 +47,9 @@ type Progress struct {
 
 func (Progress) TableName() string { return "reading_progress" }
 
+// Example is how far through the example bookmark the guide says you are.
+var Example = Progress{ItemID: 1, Paragraph: 12, Within: 400, Percent: 40}
+
 type Tracked struct {
 	Item      int64
 	Paragraph int
